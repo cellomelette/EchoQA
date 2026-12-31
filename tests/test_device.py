@@ -1,6 +1,6 @@
 import unittest
 
-from echoqa.device import Device, FAULTS
+from echoqa.device import Device, EXTRA_FAULTS, FAULTS
 
 
 class DeviceTest(unittest.TestCase):
@@ -55,6 +55,64 @@ class DeviceTest(unittest.TestCase):
             self.assertEqual((result["status"], result["attempts"]), (network, attempts))
             self.assertEqual(result["state"], Device().state)
         self.assertTrue(device.send("打开卧室灯", request_id="x")["state"]["卧室灯"])
+
+    def test_media_switches_are_independent(self):
+        home = Device()
+        for target in ("耳机降噪", "电视"):
+            result = home.send("打开" + target, network="jitter")
+            self.assertEqual((result["attempts"], result["status"]), (2, "ok"))
+            self.assertIs(result["state"][target], True)
+        home.send("关闭电视")
+        self.assertEqual(home.state, {**Device().state, "耳机降噪": True})
+        home.send("关闭耳机降噪")
+        self.assertEqual(home.state, Device().state)
+        self.assertIs(home.send("开启耳机降噪")["state"]["耳机降噪"], True)
+
+    def test_jitter_before_delivery_is_distinct_from_ack_loss(self):
+        home = Device("double_apply")
+        result = home.send("音量调高", network="jitter", request_id="x")
+        self.assertEqual(result["attempts"], 2)
+        self.assertEqual(result["state"]["volume"], 60)
+        self.assertEqual(home.send("音量调高", request_id="x")["state"]["volume"], 60)
+        replay = home.send("音量调高", request_id="x", network="jitter")
+        self.assertEqual(replay["state"]["volume"], 60)
+
+    def test_stateful_faults_require_history_and_have_distinct_probes(self):
+        probes = {
+            "ac_off_noop": ("打开空调", "ok", "关闭空调", "空调", True),
+            "preset_reset": ("空调调到16度", "ok", "打开空调", "temperature", 26),
+            "mute_stuck": ("音量调到0", "ok", "音量调高", "volume", 0),
+            "stereo_crosstalk": ("打开卧室灯", "ok", "关闭客厅灯", "卧室灯", False),
+            "stale_timeout": ("音量调高", "timeout", "音量调低", "volume", 50),
+            "offline_flush": ("打开空调", "offline", "打开卧室灯", "空调", True),
+            "limit_wrap": ("音量调到100", "ok", "音量调高", "volume", 0),
+            "sticky_room": ("打开客厅灯", "ok", "关闭灯", "客厅灯", False),
+        }
+        self.assertEqual(set(EXTRA_FAULTS), set(probes))
+        for target, (first, network, second, field, bad_value) in probes.items():
+            reference = Device()
+            prefix = reference.send(first, network=network)
+            expected = reference.send(second)
+            self.assertNotEqual(expected["state"][field], bad_value)
+            self.assertEqual(Device(target).send(second), Device().send(second))
+            for active in EXTRA_FAULTS:
+                with self.subTest(active=active, target=target):
+                    home = Device(active)
+                    self.assertEqual(home.send(first, network=network), prefix)
+                    result = home.send(second)
+                    if active == target:
+                        self.assertEqual(result["state"][field], bad_value)
+                    else:
+                        self.assertEqual(result, expected)
+
+    def test_stale_write_is_consumed_once_and_direct_retry_cancels_it(self):
+        home = Device("stale_timeout")
+        home.send("音量调高", network="timeout")
+        home.send("音量调低")
+        self.assertEqual(home.send("音量调低")["state"]["volume"], 40)
+        home.send("音量调高", network="timeout")
+        home.send("音量调高")
+        self.assertEqual(home.send("音量调低")["state"]["volume"], 40)
 
     def test_each_mutant_is_isolated(self):
         probes = {

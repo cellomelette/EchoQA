@@ -5,9 +5,10 @@ description: 为 EchoQA 模拟语音设备编排可回放的多步测试，验�
 
 在 EchoQA 仓库根目录工作。只使用模拟数据。用户没有明确要求在线生成时，使用本地计划。
 
-1. 阅读 echoqa/knowledge/spec.json 和 examples/plans.json。运行以下命令查看允许的动作。
+1. 阅读 echoqa/knowledge/spec.json 和 examples/plans.json。将下面的关键词替换成目标风险，查找相关记录并查看允许的动作。若无结果，尝试需求编号或至少两个连续汉字。
 
    ```shell
+   python -c "from echoqa.cases import retrieve_knowledge; print(retrieve_knowledge('离线重连'))"
    python -c "from echoqa.cases import ACTIONS; [print(k,a.text,a.network,a.rule) for k,a in ACTIONS.items()]"
    ```
 

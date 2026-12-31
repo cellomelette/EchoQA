@@ -5,7 +5,7 @@ import json
 
 def render(data: dict) -> str:
     """Serialize untrusted case data as inert JSON, including model-generated text."""
-    fields = ("runs", "kills", "fault", "requirements")
+    fields = ("runs", "kills", "fault", "requirements", "singles")
     payload = json.dumps({k: data[k] for k in fields if k in data}, ensure_ascii=False, allow_nan=False)
     return _HTML.replace("__PAYLOAD__", payload.replace("<", "\\u003c"))
 
@@ -108,8 +108,8 @@ function add(parent, tag, text='', cls=''){
   parent.append(item);
   return item;
 }
-const {runs,kills={},fault:injected,requirements=[]}=JSON.parse($('#payload').textContent);
-const names={baseline:'基线验证',faulty:'故障注入',fixed:'修复回归'};
+const {runs,kills={},fault:injected,requirements=[],singles={}}=JSON.parse($('#payload').textContent);
+const names={baseline:'基线验证',faulty:'故障注入',fixed:'关闭注入复测'};
 const [base, fault, fix]=['baseline','faulty','fixed'].map(p=>runs.find(r=>r.profile===p));
 const failed=r=>r.results.filter(t=>!t.passed);
 let run=runs.find(r=>failed(r).length)||runs[0], mode=0, current=null, mutation='';
@@ -127,14 +127,15 @@ function summary(){
     const before=ids(base), after=ids(fix);
     const found=failed(fault).filter(t=>before.has(t.id));
     const recovered=found.filter(t=>after.has(t.id));
-    caption='注入故障后，基线通过的用例中有 '+found.length+' 条失败，修复后其中 '+recovered.length+' 条恢复通过。';
+    caption='四项组合注入后有 '+found.length+' 条失败，关闭注入后其中 '+recovered.length+' 条恢复。下方可切换到单项注入记录。';
+    if(mutation)caption='独立注入 '+mutation+' · 仅展示该故障导致的失败记录。上方阶段统计对应完整测试集。';
   }
   $('#overview').textContent=(injected?'注入故障 '+injected+'。':'')+caption;
   for(const r of runs){
     const n=r.results.length, f=failed(r).length;
     const pct=n?(n-f)*100/n:0;
     const card=button($('nav'),'',r===run,()=>{
-      run=r;mode=0;category.value='';current=null;search.value='';
+      run=r;mutation='';mode=0;category.value='';current=null;search.value='';
       init();
     });
     const head=add(card,'div','','flex');
@@ -153,10 +154,13 @@ function init(){
   if(entries.length){
     const detected=entries.filter(([,ids])=>ids.length).length;
     add(panel,'strong',requirements.length+' 项需求 · 单项故障检出 '+detected+'/'+entries.length);
-    const labels={double_apply:'重复执行',volume_overflow:'音量越界',wrong_room:'房间误控',offline_write:'离线写入'};
+    const labels={double_apply:'重复执行',volume_overflow:'音量越界',wrong_room:'房间误控',offline_write:'离线写入',
+      ac_off_noop:'空调关机失效',preset_reset:'预设丢失',mute_stuck:'静音锁死',stereo_crosstalk:'灯具串扰',
+      stale_timeout:'超时补发',offline_flush:'离线补发',limit_wrap:'音量回绕',sticky_room:'错误沿用房间'};
     for(const [key,ids] of entries){
       const btn=button(panel,(labels[key]||key)+' · '+ids.length+' 条',mutation===key,()=>{
         mutation=mutation===key?'':key;
+        run=mutation&&singles[key]?{profile:key,results:singles[key]}:fault||runs[0];
         mode=0;search.value='';init();
       });
       btn.title=key+' · 点击筛选单独注入该故障时能检出的用例';
@@ -200,7 +204,7 @@ function inspect(){
   const pretty=v=>JSON.stringify(v,null,2);
   add(detail,'code',[t.id,t.source,t.defect?'关联缺陷 '+t.defect:''].filter(Boolean).join('　'),'hint');
   add(detail,'h2',t.title);
-  const history=runs.map(r=>{
+  const history=(mutation?[base,run,fix].filter(Boolean):runs).map(r=>{
     const match=r.results.find(x=>x.id===t.id);
     return (names[r.profile]||r.profile)+' '+(!match?'未执行':match.passed?'✓':'×');
   });

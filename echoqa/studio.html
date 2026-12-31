@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EchoQA Studio · 语音设备测试台</title>
+<style>
+:root{--paper:#f6f7f9;--ink:#1b2436;--sub:#627086;--line:#dfe4eb;--green:#087757;--red:#be351f;--accent:#ff6431}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main,header>div{max-width:1220px;margin:auto;padding:0 28px}
+header{background:white;border-bottom:1px solid var(--line)}
+.row,nav,.tools,.between{display:flex;align-items:center;gap:10px}
+.row,.tools{flex-wrap:wrap}
+.between{justify-content:space-between}
+header>div{height:72px}
+.logo{font-weight:800;letter-spacing:-.9px;font-size:22px}
+.logo span{color:var(--sub);font-weight:400}
+.logo svg{vertical-align:middle;margin-right:10px}
+button,select{border-radius:9px;cursor:pointer;border:1px solid var(--line);background:white;color:var(--ink);padding:8px 13px;font:inherit;min-width:0;max-width:100%}
+button:hover:enabled,select:hover{border-color:#8f98ab;background:#f6f7fa}
+:focus-visible{outline:3px solid #6191ff;outline-offset:1px}
+button:disabled{opacity:.42;cursor:default}
+nav button,.plain{background:transparent;border:none;color:var(--sub)}
+nav button[aria-pressed=true]{background:#1b2436;color:white;font-weight:600}
+nav button[aria-pressed=true]:hover:enabled{background:#283752}
+.live{font-size:13px;color:var(--green);background:#e6f8ef;border-radius:30px;padding:4px 12px}
+.live:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:7px}
+h1,h2,h3,p{margin:0}
+h1{font-size:30px;letter-spacing:-1px;line-height:1.4}
+h2{font-size:18px}
+h3{font-size:15px}
+.intro{padding:30px 0 23px}
+p,small,.sub,footer{color:var(--sub)}
+small,footer{font-size:13px}
+p{margin-top:5px}
+code,.mono{font:13px/1.6 Consolas,monospace;overflow-wrap:anywhere}
+.layout{display:grid;grid-template-columns:1.05fr 1fr;gap:20px;align-items:start}
+.card,.monitor{min-width:0;border:1px solid var(--line);background:white;border-radius:18px;padding:22px;box-shadow:0 3px 6px #1e294005}
+.card+.card,.monitor+.card{margin-top:16px}
+.monitor{background:radial-gradient(ellipse at 110% 10%,#284365,transparent 62%),#142036;color:white;border:none}
+.monitor small,.monitor p{color:#bdcce3}
+.monitor svg{width:23px;height:23px;vertical-align:middle;color:#a9cbff}
+.monitor .state{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:19px}
+.tile{background:#ffffff0b;border:1px solid #ffffff17;border-radius:12px;text-align:center;padding:12px 0 8px}
+.tile b,.tile small{display:block}
+.tile b{font-size:21px}
+.tile.changed{background:#ff9f7317;border-color:#ff8965;color:#ffb194}
+.tile.changed svg{color:inherit}
+label{font-weight:600;display:block;margin:20px 0 7px}
+#presets{gap:6px;margin:12px 0 18px}
+#presets button{font-size:13px;border-radius:25px;background:#f5f7fb;padding:6px 11px}
+#presets button[aria-pressed=true]{background:#fff1e9;border-color:#ffb398;color:#a6330c}
+#fault{width:100%}
+#steps{display:grid;gap:7px}
+.step{display:flex;align-items:center;gap:6px;background:#f6f8fb;border:1px solid #e8ebf0;border-radius:11px;padding:8px}
+.step select{flex:1;padding:7px}
+.step button{border:none;background:transparent;padding:4px;font-size:17px;line-height:1.5}
+.step .mono{padding:0 3px;color:var(--sub)}
+#add{border-style:dashed;width:100%;margin-top:9px;color:var(--sub)}
+#go{display:block;width:100%;padding:12px;font-size:16px;font-weight:700;margin-top:19px;background:var(--accent);border:none;color:#23190e}
+#go:hover:enabled{background:#ff7f54}
+.note,.diff{padding:11px 14px;border-radius:10px;margin:14px 0;background:#f1f5fa}
+.diff{background:#fff1ec;color:var(--red)}
+.diff b{display:block}
+.good{color:var(--green)}
+.bad{color:var(--red)}
+#alert{margin-top:20px}
+.path{border-left:2px solid var(--line);margin:16px 0 0 7px;padding-left:19px}
+.path details{position:relative;margin-bottom:14px}
+.path summary:before{content:"";position:absolute;left:-26px;top:6px;width:8px;height:8px;background:currentColor;border-radius:50%;border:2px solid white}
+summary{font-weight:600;cursor:pointer}
+.path small{display:block;padding:2px 0}
+pre{overflow:auto;background:#f4f6fa;padding:14px;border-radius:10px;font:13px/1.6 Consolas,monospace;max-height:340px}
+.tools{margin:13px 0 0;gap:7px}
+.tools button{font-size:13px}
+#history .record{padding:14px 0;border-top:1px solid var(--line)}
+.record>div{min-width:0;overflow-wrap:anywhere}
+.record button{flex-shrink:0}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+.metrics .card{margin:0}
+.metrics b{display:block;font-size:30px}
+.bench{display:grid;grid-template-columns:1fr 1.15fr 1.15fr 105px;align-items:center;gap:18px;border-top:1px solid var(--line);padding:16px 0}
+.bench code{display:block;color:var(--sub)}
+.track{background:#eff2f6;height:7px;border-radius:20px;overflow:hidden}
+.track i{display:block;height:100%;background:#74849d}
+.track .new{background:#079b70}
+.rule{border-top:1px solid var(--line);padding:15px 0}
+.rule code{margin-right:8px;color:var(--sub)}
+.rule button{margin-top:10px}
+footer{text-align:center;padding:30px 0}
+[hidden]{display:none!important}
+@media(max-width:850px){
+.layout{grid-template-columns:1fr}
+header>div{height:auto;padding:16px 20px;flex-wrap:wrap}
+nav{order:3;width:100%;gap:2px}
+nav button{flex:1;padding:7px 1px}
+main{padding:0 16px}
+.card,.monitor{padding:16px}
+.intro{padding:20px 0}
+h1{font-size:25px}
+.metrics{gap:6px}
+.metrics .card{padding:10px}
+.metrics b{font-size:22px}
+.bench{grid-template-columns:1fr 1fr;gap:8px}
+.bench button{grid-column:2;grid-row:1}
+.bench code{font-size:11px}
+}
+@media(max-width:420px){
+.step{gap:1px;padding:5px}
+.monitor .state{gap:4px}
+.tile small,.metrics small{font-size:12px}
+.logo{font-size:19px}
+}
+</style>
+</head>
+<body>
+<header><div class="between">
+<div class="logo"><svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#ff6431"/><path stroke="#172136" stroke-width="2.4" stroke-linecap="round" d="M6 15v2m5-7v12m5-16v20m5-14v8m5-5v2"/></svg>EchoQA <span>Studio</span></div>
+<nav aria-label="主导航"><button>测试台</button><button>检出对比</button><button>知识库</button><button>运行记录</button></nav>
+<span id="status" class="live">连接中</span>
+</div></header>
+<main>
+<div id="alert" role="alert" class="diff" hidden></div>
+<div class="intro"><h1>语音设备测试台</h1><p id="subtitle"></p></div>
+<section class="layout" hidden>
+<div class="card" id="editor">
+<h2>编排指令</h2>
+<div class="row" id="presets"></div>
+<div class="between"><b id="length"></b><button class="plain" id="reset">重置</button></div>
+<div id="steps"></div>
+<button id="add">＋ 添加指令</button>
+<label for="fault">注入故障</label>
+<select id="fault"></select>
+<p id="hint"></p>
+<button id="go">▶　运行测试</button>
+</div>
+<div>
+<div class="monitor">
+<div class="between"><h2>模拟家庭</h2><small id="phase">初始状态</small></div>
+<div class="state" id="state"></div>
+</div>
+<div class="card" id="result" aria-live="polite"></div>
+</div>
+</section>
+<section hidden id="benchmark"></section>
+<section hidden id="knowledge" class="layout"></section>
+<section hidden id="history" class="card"></section>
+<footer>EchoQA Studio　·　独立模拟项目，仅处理文本指令，不连接真实设备</footer>
+</main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const all=s=>Array.from(document.querySelectorAll(s));
+const faultLabels={ac_off_noop:'空调关机失效',double_apply:'重试重复执行',volume_overflow:'音量上界越界',wrong_room:'房间误控',offline_write:'离线写入'};
+const net={ok:'',lost_ack:'应答丢失',timeout:'超时',offline:'离线'};
+const templates=[
+  ['空调开关',['ac_on','ac_off'],'ac_off_noop'],
+  ['弱网重试',['up_retry'],'double_apply'],
+  ['房间歧义',['which_on'],'wrong_room'],
+  ['音量越界',['volume_101'],'volume_overflow']
+];
+const views=[
+ ['语音设备测试台','组合语音指令，注入模拟故障，逐步核对设备状态。每次运行都从初始状态开始。'],
+ ['故障检出对比','逐个注入单一故障，比较两组测试用例的检出能力。点击复现可将触发故障的指令载入测试台。'],
+ ['测试知识库','查看指令规则、边界条件和已知缺陷。'],
+ ['运行记录','载入历史指令及故障配置，使用当前模拟器重新验证。']
+];
+let meta,actions,plan=[],busy=false;
+const fault=$('#fault'),result=$('#result');
+function add(el,tag,text='',cls=''){
+  const node=document.createElement(tag);
+  node.textContent=text;node.className=cls;el.append(node);return node;
+}
+function btn(el,text,fn){
+  const b=add(el,'button',text);b.onclick=fn;return b;
+}
+function page(index){
+  all('section').forEach((s,i)=>s.hidden=index!==i);
+  all('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+  $('h1').textContent=views[index][0];$('#subtitle').textContent=views[index][1];
+  window.scrollTo(0,0);
+}
+function showError(msg=''){
+  $('#alert').hidden=!msg;$('#alert').textContent=msg;
+  if(msg)window.scrollTo(0,0);
+}
+async function api(path,body){
+  const options=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};
+  const r=await fetch('/api/'+path,{...options,cache:'no-store'});
+  const data=await r.json();
+  if(!r.ok||data.error)throw Error(data.error||'请求失败 '+r.status);
+  return data;
+}
+function title(k){
+  const a=actions.get(k);
+  if(!a)return k;
+  return (a.text.trim()||'空白指令')+(net[a.network]?' · '+net[a.network]:'');
+}
+function faultName(f){return f?(faultLabels[f]||f):'正常设备'}
+function available(keys,f){
+  return keys?.length>0&&keys.length<=12&&keys.every(k=>actions.has(k))&&(!f||meta.faults.includes(f));
+}
+function load(keys,f){
+  if(busy||!available(keys,f))return;
+  plan=[...keys];fault.value=f||'';page(0);edit();
+}
+function edit(){
+  showError();
+  $('#length').textContent='执行顺序 · '+plan.length+' / 12';
+  $('#add').disabled=plan.length>=12;
+  $('#hint').textContent=meta.spec.defects[fault.value]?.symptom||(fault.value?'模拟 '+faultName(fault.value):'不注入故障，验证正常设备行为。');
+  const list=$('#steps');list.replaceChildren();
+  plan.forEach((k,i)=>{
+    const row=add(list,'div','','step');
+    add(row,'span',String(i+1).padStart(2,'0'),'mono');
+    const select=add(row,'select');select.setAttribute('aria-label','第 '+(i+1)+' 条指令');
+    const groups=new Map();
+    for(const a of meta.actions){
+      if(!groups.has(a.rule)){
+        const g=add(select,'optgroup');g.label=meta.spec.requirements[a.rule]?.name||a.rule;groups.set(a.rule,g);
+      }
+      groups.get(a.rule).append(new Option(title(a.key),a.key));
+    }
+    select.value=k;select.onchange=()=>{plan[i]=select.value;edit()};
+    for(const [delta,symbol,label] of [[-1,'↑','上移'],[1,'↓','下移'],[0,'×','删除']]){
+      const b=btn(row,symbol,()=>{
+        const [key]=plan.splice(i,1);if(delta)plan.splice(i+delta,0,key);edit();
+      });
+      b.title=label;b.setAttribute('aria-label',label+'第 '+(i+1)+' 步');
+      b.disabled=delta?i+delta<0||i+delta>=plan.length:plan.length===1;
+    }
+  });
+  all('#presets button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.match===JSON.stringify([plan,fault.value]))));
+  display(meta.spec.initial);
+  result.replaceChildren();
+  add(result,'h2','等待运行');
+  add(result,'p','运行后将逐步展示指令处理、网络重试与状态断言。遇到首个差异时停止。');
+  const preview=add(result,'div','','note');
+  add(preview,'b','当前场景 · '+faultName(fault.value));
+  add(preview,'p',plan.map(title).join(' → '));
+}
+Object.assign(faultLabels,{preset_reset:'开机丢失预设温度',mute_stuck:'静音后无法调高',stereo_crosstalk:'跨房间灯光串扰',stale_timeout:'超时指令延迟执行',offline_flush:'离线指令错误补发',limit_wrap:'满音量后回绕',sticky_room:'误用上一房间'});
+net.jitter='网络抖动';
+const lamp='M9 18h6m-5 3h4M9 15c0-3-4-3-4-8a7 7 0 0 1 14 0c0 5-4 5-4 8Z';
+const devices=[
+  ['volume','音量','M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14'],
+  ['客厅灯','客厅灯',lamp],['卧室灯','卧室灯',lamp],
+  ['空调','空调','M2 5h20v9H2zM5 11h14M7 17l-1 3m6-3v3m5-3 1 3'],
+  ['temperature','设定温度','M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0M12 11v7M17 6h3M17 10h2']
+];
+function value(v){return typeof v==='boolean'?(v?'开':'关'):String(v)}
+function display(state,expected,step){
+  $('#phase').textContent=step?'第 '+step+' 步 · 实际状态':'初始状态';
+  const panel=$('#state');panel.replaceChildren();
+  for(const [key,label,d] of devices){
+    const diff=expected&&state[key]!==expected[key];
+    const tile=add(panel,'div','','tile'+(diff?' changed':''));
+    const ns='http://www.w3.org/2000/svg';
+    const svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+    svg.setAttribute('viewBox','-1 -1 26 26');svg.setAttribute('aria-hidden','true');
+    path.setAttribute('d',d);path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','1.7');
+    path.setAttribute('fill','none');svg.append(path);tile.append(svg);
+    add(tile,'small',label);add(tile,'b',value(state[key])+(key==='temperature'?'°':''));
+  }
+}
+function outcome(r){
+  result.replaceChildren();display(r.actual.state,r.expected.state,r.checked);
+  add(result,'h2',r.passed?'✓　全部断言通过':'×　第 '+r.checked+' 步断言失败',r.passed?'good':'bad');
+  if(!r.passed){
+    const block=add(result,'div','','diff');
+    for(const [left,right] of [[r.expected.state,r.actual.state],[r.expected,r.actual]]){
+      for(const [key,v] of Object.entries(left)){
+        if(key==='state'||v===right[key])continue;
+        const label=devices.find(d=>d[0]===key)?.[1]||({status:'状态码',attempts:'尝试次数'})[key]||key;
+        add(block,'b',label+'　预期 '+value(v)+'　实际 '+value(right[key]));
+      }
+    }
+  }
+  if(r.minimal?.length){
+    add(result,'h3','最短复现子序列 · '+r.minimal.length+' 步');
+    add(result,'p',r.minimal.map(title).join(' → '));
+  }else if(r.passed&&fault.value){
+    add(result,'p','这组指令未检出所选故障，可在「检出对比」中尝试其他触发序列。');
+  }
+  const actionsBar=add(result,'div','','tools');
+  if(fault.value)btn(actionsBar,'移除故障并复测',()=>{fault.value='';edit();run()});
+  if(r.minimal?.length&&r.minimal.length<plan.length)btn(actionsBar,'仅运行最短序列',()=>{load(r.minimal,fault.value);run()});
+  const timeline=add(result,'div','','path');
+  r.trace.forEach((tr,i)=>{
+    const failed=!r.passed&&tr.step===r.checked;
+    const line=add(timeline,'details','',failed?'bad':'good');
+    line.open=tr.step===r.checked;
+    add(line,'summary',tr.step+'　'+title(plan[i])+' · '+tr.observed.status);
+    tr.events.forEach(event=>add(line,'small',event));
+    add(line,'small','尝试 '+tr.observed.attempts+' 次');
+  });
+  const raw=add(result,'details');
+  add(raw,'summary','查看完整 JSON');add(raw,'pre',JSON.stringify(r,null,2));
+  if(window.innerWidth<=850)$('#phase').scrollIntoView({block:'start'});
+}
+async function run(){
+  if(busy)return;
+  busy=true;showError();
+  $('#editor').inert=true;$('#go').textContent='执行中…';result.replaceChildren();
+  try{
+    const data=await api('run',{plan,fault:fault.value});
+    outcome(data);
+    try{meta.history=(await api('meta')).history;historyView()}
+    catch(e){showError('记录刷新失败 · '+e.message)}
+  }catch(e){showError('测试未完成 · '+e.message)}
+  finally{busy=false;$('#editor').inert=false;$('#go').textContent='▶　运行测试'}
+}
+function historyView(){
+  const panel=$('#history');panel.replaceChildren();
+  if(!meta.history.length)add(panel,'p','暂无记录，请先在测试台运行一个场景。');
+  for(const item of meta.history){
+    const row=add(panel,'div','','between record'),cell=add(row,'div');
+    add(cell,'b','#'+item.id+' · '+faultName(item.fault)+(item.passed?' · 通过':' · 失败'),item.passed?'good':'bad');
+    add(cell,'p',item.plan.map(title).join(' → '));add(cell,'small',item.time);
+    btn(row,'载入',()=>load(item.plan,item.fault)).disabled=!available(item.plan,item.fault);
+  }
+}
+function benchmark(){
+  const b=meta.benchmark,panel=$('#benchmark');
+  const metrics=add(panel,'div','','metrics');
+  for(const [label,v] of [['原始检出',b.rows.filter(x=>x.legacy).length+' / '+b.rows.length],['增强检出',b.rows.filter(x=>x.enhanced).length+' / '+b.rows.length],['增强用例数',b.total]]){
+    const card=add(metrics,'div','','card');add(card,'small',label);add(card,'b',v);
+  }
+  const card=add(panel,'div','','card');add(card,'h2','单项故障检出矩阵');
+  add(card,'p','柱长表示检出该故障的用例数量。增强集包含原始用例、补充场景和所有有序双步组合，按请求序列去重。','note');
+  const max=Math.max(1,...b.rows.flatMap(x=>[x.legacy,x.enhanced]));
+  for(const r of b.rows){
+    const row=add(card,'div','','bench'),label=add(row,'div');
+    add(label,'b',faultName(r.fault));add(label,'code',r.fault);
+    for(const [text,n] of [['原始',r.legacy],['增强',r.enhanced]]){
+      const cell=add(row,'div');add(cell,'small',text+' · '+n+' 条');
+      const bar=add(add(cell,'div','','track'),'i','',text==='增强'?'new':'');
+      bar.style.width=100*n/max+'%';
+    }
+    btn(row,'载入复现',()=>load(r.witness,r.fault)).disabled=!available(r.witness,r.fault);
+  }
+}
+function knowledge(){
+  const panel=$('#knowledge');
+  for(const [headline,entries] of [['需求规则',meta.spec.requirements],['已知缺陷',meta.spec.defects]]){
+    const card=add(panel,'div','','card');add(card,'h2',headline+' · '+Object.keys(entries).length);
+    for(const [id,r] of Object.entries(entries)){
+      const item=add(card,'div','','rule');add(item,'code',id);add(item,'b',r.name||faultName(id));
+      add(item,'p',r.description||r.symptom);
+      if(r.min!==undefined)add(item,'small','范围 '+r.min+' – '+r.max+(r.delta?'　步长 '+r.delta:''));
+      if(r.reproduction)add(item,'p',r.reproduction);
+      const keys=meta.benchmark.rows.find(x=>x.fault===id)?.witness;
+      if(available(keys,id))btn(item,'载入复现',()=>load(keys,id));
+    }
+  }
+}
+async function init(){
+  meta=await api('meta');actions=new Map(meta.actions.map(a=>[a.key,a]));
+  all('nav button').forEach((b,i)=>b.onclick=()=>page(i));
+  fault.add(new Option('不注入故障',''));
+  for(const f of meta.faults)fault.add(new Option(faultName(f)+' · '+f,f));
+  fault.onchange=edit;
+  for(const [label,keys,f] of templates){
+    if(!available(keys,f))continue;
+    const b=btn($('#presets'),label,()=>load(keys,f));
+    b.dataset.match=JSON.stringify([keys,f]);
+  }
+  $('#reset').onclick=()=>load(['ac_on'],'');
+  $('#add').onclick=()=>{if(plan.length<12){plan.push('up');edit();$('#steps .step:last-child select').focus()}};
+  $('#go').onclick=run;
+  historyView();benchmark();knowledge();
+  load(['ac_on','ac_off'],'ac_off_noop');
+  $('#status').textContent='本地在线';
+}
+init().catch(e=>{
+  $('#status').textContent='连接失败';
+  showError('无法加载测试台，请确认已启动本地服务并通过服务地址访问。'+e.message);
+});
+</script>
+</body>
+</html>
+

@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
+import unicodedata
 from dataclasses import dataclass
 from http.client import HTTPException
 from pathlib import Path
@@ -62,6 +64,17 @@ def _catalog() -> dict[str, Action]:
 
 
 ACTIONS = _catalog()
+ORIGINAL_ACTIONS = tuple(ACTIONS)
+ACTIONS.update({
+    "tv_on": Action("TV", "打开电视", "电视", True),
+    "tv_off": Action("TV", "关闭电视", "电视", False),
+    "anc_on": Action("ANC", "打开耳机降噪", "耳机降噪", True),
+    "anc_off": Action("ANC", "关闭耳机降噪", "耳机降噪", False),
+    "anc_alias": Action("ANC", "开启耳机降噪", "耳机降噪", True),
+    "tv_jitter": Action("NET", "打开电视", "电视", True, network="jitter"),
+    "anc_jitter": Action("NET", "打开耳机降噪", "耳机降噪", True, network="jitter"),
+    "down_jitter": Action("NET", "音量调低", "delta", -1, network="jitter"),
+})
 
 
 def _compile(uid, title, plan, source="rules", ids=None, requirement=None):
@@ -75,7 +88,7 @@ def _compile(uid, title, plan, source="rules", ids=None, requirement=None):
         if a.rule == rule and a.defect:
             defect = a.defect
         request = {"text": a.text, "network": a.network}
-        attempts = {"ok": 1, "lost_ack": 2, "offline": 0, "timeout": 3}[a.network]
+        attempts = {"ok": 1, "lost_ack": 2, "offline": 0, "timeout": 3, "jitter": 2}[a.network]
         status = a.network if a.network in ("offline", "timeout") else a.status
         rid = ids[i] if ids else None
         if rid:
@@ -101,7 +114,7 @@ def _compile(uid, title, plan, source="rules", ids=None, requirement=None):
 def generate_cases() -> list[dict]:
     cases = [
         _compile(f"{a.rule}-{key.upper()}", a.text.strip() or "空白输入", [key])
-        for key, a in ACTIONS.items()
+        for key, a in ACTIONS.items() if key in ORIGINAL_ACTIONS
     ]
     for key, title, plan in [
         ("ceiling", "上调跨越上限时饱和", ["volume_99", "up"]),
@@ -122,6 +135,70 @@ def generate_cases() -> list[dict]:
     return cases
 
 
+def extended_cases() -> list[dict]:
+    """Curated follow-up tests, excluded from the historical benchmark."""
+    cases = []
+    for defect, plan in {
+        "ac_off_noop": ["ac_on", "ac_off"],
+        "preset_reset": ["temperature_16", "ac_on"],
+        "mute_stuck": ["volume_0", "up"],
+        "stereo_crosstalk": ["bed_on", "living_off"],
+        "stale_timeout": ["up_timeout", "down"],
+        "offline_flush": ["ac_offline", "bed_on"],
+        "limit_wrap": ["volume_100", "up"],
+        "sticky_room": ["living_on", "which_off"],
+    }.items():
+        record = SPEC["defects"][defect]
+        case = _compile("REG-" + defect.upper(), record["symptom"], plan,
+                        requirement=record["requirement"])
+        case["defect"] = defect
+        cases.append(case)
+    for key, title, plan in [
+        ("living", "客厅灯完整开关周期", ["living_on", "living_off"]),
+        ("bed", "卧室灯完整开关周期", ["bed_on", "bed_off"]),
+        ("tv", "关闭电视保留耳机降噪", ["anc_on", "tv_on", "tv_off"]),
+        ("anc", "关闭耳机降噪不影响电视", ["tv_on", "anc_on", "anc_off"]),
+        ("alias", "唤起降噪的两种说法应等效", ["anc_alias", "anc_on", "anc_off"]),
+        ("tv_retry", "调节音量后电视开机遇首包丢失", ["volume_1", "tv_jitter"]),
+        ("anc_retry", "电视开启期间耳机降噪重试", ["tv_on", "anc_jitter"]),
+        ("down_retry", "首包丢失与回执丢失均只调节一次", ["up_retry", "down_jitter"]),
+    ]:
+        cases.append(_compile("EXT-" + key.upper(), title, plan))
+    return cases
+
+
+def _tokens(text: str) -> set[str]:
+    words = re.findall(r"[a-z0-9_]+|[\u4e00-\u9fff]+", unicodedata.normalize("NFKC", text).lower())
+    tokens = set()
+    for word in words:
+        if word.isascii():
+            tokens.add(word)
+        else:
+            tokens.update(word[i:i + 2] for i in range(len(word) - 1))
+    return tokens
+
+
+def retrieve_knowledge(focus: str, limit: int = 4) -> list[dict]:
+    """Local lexical search. Boost title matches; ties resolve by stable ID."""
+    if type(limit) is not int or limit < 1:
+        raise ValueError("limit 必须为正整数")
+    query = _tokens(focus)
+    hits = []
+    for kind, records in (("requirement", RULES), ("defect", SPEC["defects"])):
+        for uid, item in records.items():
+            name = item.get("name") or item["symptom"]
+            text = item.get("description") or item["reproduction"]
+            if "min" in item:
+                text += f" 范围 {item['min']}–{item['max']}。"
+            rule = item.get("requirement", uid)
+            score = (8 * len(query & _tokens(uid)) + 3 * len(query & _tokens(name))
+                     + len(query & _tokens(text)))
+            if score:
+                hits.append(dict(id=uid, kind=kind, name=name, text=text, score=score,
+                                 requirement=rule))
+    return sorted(hits, key=lambda row: (-row["score"], row["id"]))[:limit]
+
+
 def compile_plans(payload: dict, *, source: str = "plan") -> list[dict]:
     """Reject the entire batch on malformed, duplicate or unconstrained output."""
     if not isinstance(payload, dict) or set(payload) != {"plans"}:
@@ -129,7 +206,7 @@ def compile_plans(payload: dict, *, source: str = "plan") -> list[dict]:
     plans = payload["plans"]
     if not isinstance(plans, list) or not 1 <= len(plans) <= 12:
         raise ValueError("每批允许 1–12 个场景")
-    known = [[s["request"] for s in c["steps"]] for c in generate_cases()]
+    known = [[s["request"] for s in c["steps"]] for c in generate_cases() + extended_cases()]
     batch = []
     for plan in plans:
         if not isinstance(plan, list) or not 2 <= len(plan) <= 6 or not all(
@@ -153,7 +230,7 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def generate_llm_cases() -> list[dict]:
+def generate_llm_cases(focus: str = "") -> list[dict]:
     """Call a user-selected Chat Completions endpoint, never execute model code."""
     key, base, model = (os.getenv("ECHOQA_" + name, "").strip()
                         for name in ("API_KEY", "BASE_URL", "MODEL"))
@@ -164,15 +241,19 @@ def generate_llm_cases() -> list[dict]:
     if (not url.hostname or url.username is not None or url.query or url.fragment
             or not (url.scheme == "https" or (local and url.scheme == "http"))):
         raise ValueError("请使用可信 HTTPS 服务或本机 HTTP 服务")
+    matches = retrieve_knowledge(focus)
+    if focus.strip() and not matches:
+        raise ValueError("未检索到相关需求或缺陷，请尝试其他关键词")
     catalog = {k: [a.text, a.network, a.rule] for k, a in ACTIONS.items()}
     task = (
         '根据模拟设备需求和缺陷，输出 JSON 对象 {"plans":[["动作标识","动作标识"]]}。'
-        '生成 5 个不同的 3–6 步跨需求场景，重点覆盖弱网恢复、边界和跨房间干扰。'
+        '生成 5 个不同的 3–6 步跨需求场景，优先覆盖检索结果中的需求和缺陷。'
         '只使用 catalog 的键，避免 baseline 已有序列。不要输出代码、解释或断言。'
     )
     baseline = [[s["request"]["text"] for s in c["steps"]]
-                for c in generate_cases() if len(c["steps"]) >= 3]
-    context = json.dumps(dict(spec=SPEC, catalog=catalog, baseline=baseline), ensure_ascii=False)
+                for c in generate_cases() + extended_cases() if len(c["steps"]) >= 3]
+    knowledge = dict(initial=SPEC["initial"], matches=matches) if matches else SPEC
+    context = json.dumps(dict(spec=knowledge, catalog=catalog, baseline=baseline), ensure_ascii=False)
     body = dict(model=model, messages=[dict(role="system", content=task),
                                        dict(role="user", content=context)], temperature=0)
     request = Request(base.rstrip("/") + "/chat/completions", json.dumps(body).encode(),
@@ -186,4 +267,7 @@ def generate_llm_cases() -> list[dict]:
         payload = json.loads(content)
     except (OSError, HTTPException, ValueError, KeyError, IndexError, TypeError, RecursionError):
         raise ValueError("模型请求失败或未返回约定 JSON，请检查服务配置与响应格式") from None
-    return compile_plans(payload, source="llm")
+    cases = compile_plans(payload, source="llm")
+    for case in cases:
+        case["retrieved_ids"] = [hit["id"] for hit in matches]
+    return cases

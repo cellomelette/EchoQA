@@ -1,18 +1,28 @@
 {
-  "version": "1.0",
-  "initial": {"volume": 50, "客厅灯": false, "卧室灯": false, "空调": false, "temperature": 26},
+  "version": "2.0",
+  "initial": {"volume": 50, "客厅灯": false, "卧室灯": false, "空调": false, "temperature": 26, "电视": false, "耳机降噪": false},
   "requirements": {
     "VOL": {"name": "音量边界", "description": "绝对音量越界时拒绝写入，相对调节在端点饱和。", "min": 0, "max": 100, "delta": 10},
     "TEMP": {"name": "温控边界", "description": "以摄氏度为单位，越界指令不得改变原设定。", "min": 16, "max": 30},
     "ROUTE": {"name": "设备路由", "description": "开关指令只改变指定设备；多盏灯未指明房间时须澄清。"},
     "NLU": {"name": "语义识别", "description": "唤醒词、中文数字、空白与标点不应改变明确指令的执行结果；未知指令拒绝执行。"},
-    "NET": {"name": "弱网恢复", "description": "离线不发送，超时最多尝试三次，恢复后应能正常操作。"},
-    "ONCE": {"name": "幂等重放", "description": "回执丢失时仅允许一次实际写入；同一请求标识不得重复产生副作用。"}
+    "NET": {"name": "弱网恢复", "description": "断网离线不发送，超时最多尝试三次，恢复后应能正常操作。网络抖动 jitter 丢失首包，第二次成功。"},
+    "ONCE": {"name": "幂等重放", "description": "回执丢失时仅允许一次实际写入；同一请求标识不得重复产生副作用。"},
+    "TV": {"name": "电视电源", "description": "打开和关闭电视只切换电视电源，不改变音箱音量、耳机降噪或空调状态。"},
+    "ANC": {"name": "耳机降噪", "description": "打开与开启耳机降噪等价，关闭降噪不应切换电视电源。"}
   },
   "defects": {
     "volume_overflow": {"requirement": "VOL", "symptom": "上界多放行 1 格", "reproduction": "将音量设为 101，检查拒绝状态与原音量。"},
     "double_apply": {"requirement": "ONCE", "symptom": "首次写入后丢失回执，重试再次累加", "reproduction": "初始音量 50，调高一次并丢弃首个回执，期望最终值 60。"},
     "wrong_room": {"requirement": "ROUTE", "symptom": "缺省房间时误开客厅灯", "reproduction": "两灯均关闭，发出打开灯，检查澄清响应及两灯状态。"},
-    "offline_write": {"requirement": "NET", "symptom": "离线失败后仍写入本地状态", "reproduction": "在离线状态下打开空调，检查空调仍关闭。"}
+    "offline_write": {"requirement": "NET", "symptom": "离线失败后仍写入本地状态", "reproduction": "在离线状态下打开空调，检查空调仍关闭。"},
+    "ac_off_noop": {"requirement": "ROUTE", "symptom": "空调关机回报成功却仍通电", "reproduction": "先打开空调再关闭，检查开关状态恢复。"},
+    "preset_reset": {"requirement": "TEMP", "symptom": "开机会覆盖预设温度", "reproduction": "关机时将空调设为 16 度，开机后确认设置未被重置。"},
+    "mute_stuck": {"requirement": "VOL", "symptom": "静音后无法调高音量", "reproduction": "音量归零后调高一次，预期音量为 10。"},
+    "stereo_crosstalk": {"requirement": "ROUTE", "symptom": "跨房间灯光串扰", "reproduction": "打开卧室灯再关闭客厅灯，卧室灯应保持点亮。"},
+    "stale_timeout": {"requirement": "NET", "symptom": "超时指令延迟写入", "reproduction": "调高音量超时后调低，预期最终音量为 40。"},
+    "offline_flush": {"requirement": "NET", "symptom": "离线命令在重连后意外补发", "reproduction": "断网时打开空调，再联网打开卧室灯，空调仍应关闭。"},
+    "limit_wrap": {"requirement": "VOL", "symptom": "音量上限回绕至零", "reproduction": "音量达到 100 后继续调高，预期保持 100。"},
+    "sticky_room": {"requirement": "ROUTE", "symptom": "模糊指令错误继承上一房间", "reproduction": "打开客厅灯后说关闭灯，预期澄清且客厅灯保持点亮。"}
   }
 }

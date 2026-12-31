@@ -1,0 +1,132 @@
+{
+  "rows": [
+    {
+      "fault": "volume_overflow",
+      "legacy": 1,
+      "pairs": 85,
+      "enhanced": 86,
+      "witness": [
+        "up",
+        "volume_101"
+      ]
+    },
+    {
+      "fault": "double_apply",
+      "legacy": 2,
+      "pairs": 164,
+      "enhanced": 166,
+      "witness": [
+        "up",
+        "up_retry"
+      ]
+    },
+    {
+      "fault": "wrong_room",
+      "legacy": 3,
+      "pairs": 168,
+      "enhanced": 170,
+      "witness": [
+        "up",
+        "which_on"
+      ]
+    },
+    {
+      "fault": "offline_write",
+      "legacy": 2,
+      "pairs": 84,
+      "enhanced": 86,
+      "witness": [
+        "up",
+        "ac_offline"
+      ]
+    },
+    {
+      "fault": "ac_off_noop",
+      "legacy": 0,
+      "pairs": 1,
+      "enhanced": 1,
+      "witness": [
+        "ac_on",
+        "ac_off"
+      ]
+    },
+    {
+      "fault": "preset_reset",
+      "legacy": 0,
+      "pairs": 6,
+      "enhanced": 6,
+      "witness": [
+        "chinese",
+        "ac_on"
+      ]
+    },
+    {
+      "fault": "mute_stuck",
+      "legacy": 0,
+      "pairs": 2,
+      "enhanced": 2,
+      "witness": [
+        "volume_0",
+        "up"
+      ]
+    },
+    {
+      "fault": "stereo_crosstalk",
+      "legacy": 0,
+      "pairs": 2,
+      "enhanced": 2,
+      "witness": [
+        "wake",
+        "living_off"
+      ]
+    },
+    {
+      "fault": "stale_timeout",
+      "legacy": 0,
+      "pairs": 28,
+      "enhanced": 28,
+      "witness": [
+        "up_timeout",
+        "down"
+      ]
+    },
+    {
+      "fault": "offline_flush",
+      "legacy": 0,
+      "pairs": 30,
+      "enhanced": 30,
+      "witness": [
+        "ac_offline",
+        "up"
+      ]
+    },
+    {
+      "fault": "limit_wrap",
+      "legacy": 0,
+      "pairs": 2,
+      "enhanced": 2,
+      "witness": [
+        "volume_100",
+        "up"
+      ]
+    },
+    {
+      "fault": "sticky_room",
+      "legacy": 0,
+      "pairs": 10,
+      "enhanced": 10,
+      "witness": [
+        "wake",
+        "which_on"
+      ]
+    }
+  ],
+  "total": 1894,
+  "legacy_total": 45,
+  "pairs_total": 1849,
+  "curated_total": 16,
+  "exploration": {
+    "depth": 3,
+    "passed": 79507
+  }
+}
