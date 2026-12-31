@@ -1,0 +1,7 @@
+{
+  "plans": [
+    ["living_on", "up_retry", "living_off"],
+    ["volume_99", "up_retry", "down_retry"],
+    ["bed_on", "which_off", "ac_offline", "ac_on"]
+  ]
+}

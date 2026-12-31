@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "initial": {"volume": 50, "客厅灯": false, "卧室灯": false, "空调": false, "temperature": 26},
+  "requirements": {
+    "VOL": {"name": "音量边界", "description": "绝对音量越界时拒绝写入，相对调节在端点饱和。", "min": 0, "max": 100, "delta": 10},
+    "TEMP": {"name": "温控边界", "description": "以摄氏度为单位，越界指令不得改变原设定。", "min": 16, "max": 30},
+    "ROUTE": {"name": "设备路由", "description": "开关指令只改变指定设备；多盏灯未指明房间时须澄清。"},
+    "NLU": {"name": "语义识别", "description": "唤醒词、中文数字、空白与标点不应改变明确指令的执行结果；未知指令拒绝执行。"},
+    "NET": {"name": "弱网恢复", "description": "离线不发送，超时最多尝试三次，恢复后应能正常操作。"},
+    "ONCE": {"name": "幂等重放", "description": "回执丢失时仅允许一次实际写入；同一请求标识不得重复产生副作用。"}
+  },
+  "defects": {
+    "volume_overflow": {"requirement": "VOL", "symptom": "上界多放行 1 格", "reproduction": "将音量设为 101，检查拒绝状态与原音量。"},
+    "double_apply": {"requirement": "ONCE", "symptom": "首次写入后丢失回执，重试再次累加", "reproduction": "初始音量 50，调高一次并丢弃首个回执，期望最终值 60。"},
+    "wrong_room": {"requirement": "ROUTE", "symptom": "缺省房间时误开客厅灯", "reproduction": "两灯均关闭，发出打开灯，检查澄清响应及两灯状态。"},
+    "offline_write": {"requirement": "NET", "symptom": "离线失败后仍写入本地状态", "reproduction": "在离线状态下打开空调，检查空调仍关闭。"}
+  }
+}
